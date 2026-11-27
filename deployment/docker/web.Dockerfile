@@ -14,10 +14,15 @@ COPY apps/web apps/web
 COPY packages packages
 RUN pnpm --filter @flowstock/web build
 
-FROM nginx:1.30.4-alpine3.24@sha256:97d490c12ba55b4946b01546d1c3ed324e8d41ab1c9fcb2a616aa470620e5b46 AS runtime
+# Official unprivileged nginx build: runs as uid 101 and keeps its pid and
+# temp files under /tmp, so the container needs no root and no writable
+# rootfs (ADR 003). Same nginx and Alpine versions as before.
+FROM nginxinc/nginx-unprivileged:1.30.4-alpine3.24@sha256:adf5042a17f4ecdd200c595fa9ffd1be37efb18f89a830bd1a00e4ab4d59d42c AS runtime
 
 COPY deployment/docker/web-nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /build/apps/web/dist /usr/share/nginx/html
+
+USER 101
 
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --retries=5 \

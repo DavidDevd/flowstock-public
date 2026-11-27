@@ -88,6 +88,21 @@ jobs:
           docker build --file deployment/docker/web.Dockerfile --tag flowstock-web:${{ github.sha }} .
           docker image inspect --format='flowstock-api@{{.Id}}' flowstock-api:${{ github.sha }} > artifacts/image-digests.txt
           docker image inspect --format='flowstock-web@{{.Id}}' flowstock-web:${{ github.sha }} >> artifacts/image-digests.txt
+      - name: Smoke-test web image (non-root, read-only)
+        run: |
+          set -euo pipefail
+          docker run --detach --name web-smoke --read-only --tmpfs /tmp:size=32m,mode=1777             --security-opt no-new-privileges:true --publish 127.0.0.1:8080:8080             flowstock-web:${{ github.sha }}
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then docker logs web-smoke; exit 1; fi
+          # ADR 003: prove the nginx master (PID 1) does not run as root.
+          uid=$(docker exec web-smoke awk '/^Uid:/ {print $2}' /proc/1/status)
+          echo "web container PID 1 runs as uid ${uid}"
+          test "${uid}" != "0"
+          docker rm -f web-smoke
       - name: Scan API image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

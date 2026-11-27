@@ -6,6 +6,8 @@ All notable public technical changes to FlowStock are recorded here.
 
 ### Changed
 
+- The web image now runs as a non-root user (`nginx-unprivileged`, uid 101), as ADR 003 requires; previously the nginx master ran as root.
+- CI smoke-tests the web image on a read-only filesystem and asserts its main process is not root.
 - Restored strict backend type-check configuration in CI.
 - Synchronized runtime and development dependency locks.
 - Updated `cryptography` to `50.0.0`.
